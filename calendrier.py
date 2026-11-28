@@ -19,6 +19,32 @@ MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet",
         "août", "septembre", "octobre", "novembre", "décembre"]
 
 
+AGENTS = [
+    "iOS/17.0 (21A329) dataaccessd/1.0",
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 "
+    "(KHTML, like Gecko) Version/17.0 Safari/605.1.15",
+    "python-requests",
+]
+
+
+def download(url):
+    """Essaie https puis http, avec plusieurs User-Agent ; affiche chaque tentative."""
+    import requests
+    rest = url.split("://", 1)[-1]
+    for scheme in ("https://", "http://"):
+        for ua in AGENTS:
+            try:
+                r = requests.get(scheme + rest, timeout=30,
+                                 headers={"User-Agent": ua, "Accept": "text/calendar,*/*"})
+            except requests.RequestException as e:
+                print(f"  {scheme} | {ua[:20]} -> erreur {e}")
+                continue
+            print(f"  {scheme} | {ua[:20]} -> {r.status_code}, {len(r.content)} octets")
+            if r.ok and b"BEGIN:VCALENDAR" in r.content[:200]:
+                return r.content
+    raise SystemExit("Impossible de télécharger l'agenda : voir les tentatives ci-dessus.")
+
+
 def fetch_events(today):
     import requests
     import icalendar
@@ -29,13 +55,7 @@ def fetch_events(today):
     end = start + dt.timedelta(days=2)
     events = []
     for url in urls:
-        url = url.replace("webcal://", "https://")
-        r = requests.get(url, timeout=30, headers={
-            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 "
-                          "(KHTML, like Gecko) Version/17.0 Safari/605.1.15",
-            "Accept": "text/calendar,*/*"})
-        r.raise_for_status()
-        cal = icalendar.Calendar.from_ical(r.content)
+        cal = icalendar.Calendar.from_ical(download(url))
         for ev in recurring_ical_events.of(cal).between(start, end):
             s = ev.get("DTSTART").dt
             all_day = not isinstance(s, dt.datetime)
