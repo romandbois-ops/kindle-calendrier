@@ -30,7 +30,10 @@ def fetch_events(today):
     events = []
     for url in urls:
         url = url.replace("webcal://", "https://")
-        r = requests.get(url, timeout=30)
+        r = requests.get(url, timeout=30, headers={
+            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 "
+                          "(KHTML, like Gecko) Version/17.0 Safari/605.1.15",
+            "Accept": "text/calendar,*/*"})
         r.raise_for_status()
         cal = icalendar.Calendar.from_ical(r.content)
         for ev in recurring_ical_events.of(cal).between(start, end):
